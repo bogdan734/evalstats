@@ -10,6 +10,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from evalstats.stats import (
+    bayes_paired,
     mcnemar_exact,
     minimum_detectable_effect,
     paired_bootstrap_ci,
@@ -90,6 +91,9 @@ def compare_runs(
         "discordant": None,
         "wilson_baseline": None,
         "wilson_candidate": None,
+        "bayes_diff": None,
+        "bayes_diff_ci": None,
+        "p_candidate_better": None,
     }
     if result["binary"]:
         baseline_only = sum(1 for b, c in zip(base, cand, strict=True) if b == 1.0 and c == 0.0)
@@ -98,6 +102,18 @@ def compare_runs(
         result["discordant"] = baseline_only + candidate_only
         result["wilson_baseline"] = list(wilson_interval(int(sum(base)), n))
         result["wilson_candidate"] = list(wilson_interval(int(sum(cand)), n))
+        both = sum(1 for b, c in zip(base, cand, strict=True) if b == 1.0 and c == 1.0)
+        mean, ci, p_better = bayes_paired(
+            both=both,
+            only_baseline=baseline_only,
+            only_candidate=candidate_only,
+            neither=n - both - result["discordant"],
+        )
+        result["bayes_diff"], result["bayes_diff_ci"], result["p_candidate_better"] = (
+            mean,
+            list(ci),
+            p_better,
+        )
     return result
 
 

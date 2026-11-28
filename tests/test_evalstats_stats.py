@@ -58,3 +58,31 @@ def test_mde_required_n_roundtrip():
     n = 500
     delta = minimum_detectable_effect(n, sd)
     assert abs(required_n(delta, sd) - n) <= 1
+
+
+def test_bayes_paired_is_symmetric_when_the_runs_tie():
+    from evalstats.stats import bayes_paired
+
+    mean, (low, high), p_better = bayes_paired(
+        both=50, only_baseline=10, only_candidate=10, neither=30
+    )
+    assert mean == pytest.approx(0.0, abs=0.01)
+    assert low == pytest.approx(-high, abs=0.01)
+    assert p_better == pytest.approx(0.5, abs=0.03)
+
+
+def test_bayes_paired_is_sure_when_only_the_candidate_fixes_items():
+    from evalstats.stats import bayes_paired
+
+    _, (low, _), p_better = bayes_paired(both=40, only_baseline=0, only_candidate=15, neither=45)
+    assert low > 0 and p_better > 0.999
+
+
+def test_on_a_tiny_set_only_the_bayesian_interval_admits_the_candidate_may_be_worse():
+    from evalstats.stats import bayes_paired, paired_bootstrap_ci
+
+    diffs = [1.0] * 3 + [0.0] * 7  # ten items: the candidate fixed three and broke none
+    boot_low, _ = paired_bootstrap_ci(diffs, resamples=10_000, seed=0)
+    _, (low, _), p_better = bayes_paired(both=4, only_baseline=0, only_candidate=3, neither=3)
+    assert boot_low == 0.0  # resampling these ten items can never produce a loss
+    assert low < 0 < p_better < 0.97

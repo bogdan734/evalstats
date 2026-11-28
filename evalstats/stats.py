@@ -69,3 +69,32 @@ def required_n(delta: float, sd_diff: float, *, alpha: float = 0.05, power: floa
     if delta <= 0:
         raise ValueError(f"delta must be positive, got {delta}")
     return math.ceil((_z_sum(alpha, power) * sd_diff / delta) ** 2)
+
+
+def bayes_paired(
+    *,
+    both: int,
+    only_baseline: int,
+    only_candidate: int,
+    neither: int,
+    draws: int = 20_000,
+    seed: int = 0,
+) -> tuple[float, tuple[float, float], float]:
+    """Bayesian comparison of two runs scored 0/1 on the same items, for small sets where intervals
+    built on the normal approximation are too narrow (Bowyer et al., 2025).
+
+    The four outcomes per item get a uniform Dirichlet prior; the accuracy gain of the candidate is
+    the share it alone solves minus the share the baseline alone solves. Returns the posterior mean
+    gain, its 95% credible interval and the probability that the candidate is better."""
+    rng = random.Random(seed)
+    counts = (both, only_baseline, only_candidate, neither)
+    gains = []
+    for _ in range(draws):
+        g = [rng.gammavariate(c + 1, 1.0) for c in counts]
+        gains.append((g[2] - g[1]) / sum(g))
+    gains.sort()
+    return (
+        sum(gains) / draws,
+        (gains[int(0.025 * draws)], gains[int(0.975 * draws) - 1]),
+        sum(x > 0 for x in gains) / draws,
+    )
